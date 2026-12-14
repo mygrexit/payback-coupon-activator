@@ -2,6 +2,14 @@
 
 
 
+## Evidence it works
+
+<!-- A test that failed before and passes now, changed output, or a screenshot. -->
+
+## Merge risk
+
+<!-- Reversible or not, what could break, how to take it back. Merging into main publishes the `latest` image. -->
+
 ## Checklist
 
 - [ ] `go test -race ./...` passes locally
