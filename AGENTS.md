@@ -6,7 +6,7 @@ The program acts on the real payback.de with the owner's cookie file and activat
 
 ## Check
 
-`make check` runs everything CI runs on a pull request (targets in the [Makefile](Makefile), workflow in [CONTRIBUTING.md](CONTRIBUTING.md#workflow)). Browser tests skip without Chrome/Chromium; install one locally (`CHROME_PATH`) so they run.
+`make check` runs everything CI runs on a pull request (targets in the [Makefile](Makefile), workflow in [CONTRIBUTING.md](CONTRIBUTING.md#workflow)). Browser tests skip without Chrome/Chromium; install one locally (`CHROME_PATH`) so they run. Where the Chromium sandbox cannot start (containers), set `CI=1` so the tests run without it.
 
 ## Exceptions from the owner's conventions
 
