@@ -22,7 +22,7 @@ If you need to show the page structure, cut it down to the relevant elements and
 
 ## Where things are
 
-- Every payback.de-specific selector is in `internal/activator/selectors.go`. If Payback changes the website, that is usually the only file that needs an update.
+- Every payback.de-specific selector is in `internal/activator/selectors.go`. If Payback changes the website, that is usually the only file that needs an update; also update the fake page in `internal/paybacktest`, which names the source of each behaviour it copies.
 - Configuration is read in `internal/config`. New environment variables also need an entry in the README table and in `.env.example`.
 - Scheduling lives in `internal/scheduler` and must stay DST-safe. Please add test cases for daylight saving changes when you touch it.
 
