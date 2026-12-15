@@ -16,13 +16,7 @@ If you need to show the page structure, cut it down to the relevant elements and
 
 1. Fork the repository and create a branch from `main`.
 2. Make your change. Keep pull requests small and focused on one thing.
-3. Run the checks locally:
-
-   ```sh
-   gofmt -l .            # must print nothing
-   go vet ./...
-   go test -race ./...   # browser tests run if Chrome/Chromium is installed
-   ```
+3. Run the checks locally with `make check` (CI runs the same). Browser tests run if Chrome/Chromium is installed. `make format` fixes formatting.
 
 4. Add an entry under *Unreleased* in [CHANGELOG.md](CHANGELOG.md) if users will notice the change.
 5. Open a pull request against `main`. CI runs the tests and a Docker build for amd64 and arm64. A PR can only be merged once CI passes.

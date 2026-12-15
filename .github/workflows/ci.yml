@@ -18,17 +18,8 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "Run gofmt -w on:"; echo "$unformatted"; exit 1
-          fi
-
-      - run: go vet ./...
-
       # ubuntu-latest ships Google Chrome, so the browser tests run too.
-      - run: go test -race ./...
+      - run: make check
 
   docker:
     name: Docker build
