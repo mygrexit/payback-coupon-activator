@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,19 +34,28 @@ func TestSmoke(t *testing.T) {
 	}
 
 	var (
-		mu       sync.Mutex
-		messages []string
+		mu        sync.Mutex
+		messages  []string
+		hookFails bool
 	)
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		mu.Lock()
+		defer mu.Unlock()
+		if hookFails {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		messages = append(messages, string(body))
-		mu.Unlock()
 	}))
 	t.Cleanup(hook.Close)
-	notifyURL := "generic://" + strings.TrimPrefix(hook.URL, "http://") + "/hook/" + notifyToken + "?disabletls=yes"
+	notifyURL := "generic://" + strings.TrimPrefix(hook.URL, "http://") + "/smoke-endpoint/" + notifyToken + "?disabletls=yes"
 
 	baseEnv := func(couponsURL, cookieFile string) []string {
+		// The program must never reach payback.de from a test.
+		if u, err := url.Parse(couponsURL); err != nil || u.Hostname() != "127.0.0.1" {
+			t.Fatalf("PAYBACK_COUPONS_URL %q is not a local fake", couponsURL)
+		}
 		env := []string{
 			"PATH=" + os.Getenv("PATH"),
 			"HOME=" + t.TempDir(),
@@ -54,16 +64,16 @@ func TestSmoke(t *testing.T) {
 			"COOKIES_FILE=" + cookieFile,
 			"NOTIFY_URL=" + notifyURL,
 		}
-		// Same rule as the browser tests: CI runners need no sandbox.
-		if os.Getenv("CI") != "" {
+		if paybacktest.NoSandbox() {
 			env = append(env, "CHROME_NO_SANDBOX=true")
 		}
 		return env
 	}
-	run := func(t *testing.T, env []string) (string, int) {
+	run := func(t *testing.T, env []string, failNotify bool) (string, int) {
 		t.Helper()
 		mu.Lock()
 		messages = nil
+		hookFails = failNotify
 		mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
@@ -100,8 +110,8 @@ func TestSmoke(t *testing.T) {
 		// The broken coupon waits for the confirm timeout on every pass;
 		// the activator tests cover it, the smoke test stays fast.
 		f.MarkActivated(paybacktest.CouponBroken)
-		env := append(baseEnv(srv.URL+"/coupons", cookieFile), "NOTIFY_ON_SUCCESS=true")
-		out, code := run(t, env)
+		env := append(baseEnv(srv.URL+paybacktest.CouponsPath, cookieFile), "NOTIFY_ON_SUCCESS=true")
+		out, code := run(t, env, false)
 		if code != 0 {
 			t.Fatalf("exit code %d, want 0:\n%s", code, out)
 		}
@@ -115,7 +125,7 @@ func TestSmoke(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(saved), "refreshed") {
+		if !strings.Contains(string(saved), paybacktest.RefreshedCookie) {
 			t.Errorf("cookie file was not rewritten with the refreshed cookie:\n%s", saved)
 		}
 		notified(t, "4 activated")
@@ -123,7 +133,7 @@ func TestSmoke(t *testing.T) {
 
 	t.Run("expired session ends with an error and a notification", func(t *testing.T) {
 		_, srv, cookieFile := paybacktest.Start(t, "stale")
-		out, code := run(t, baseEnv(srv.URL+"/coupons", cookieFile))
+		out, code := run(t, baseEnv(srv.URL+paybacktest.CouponsPath, cookieFile), false)
 		if code != 1 {
 			t.Fatalf("exit code %d, want 1:\n%s", code, out)
 		}
@@ -133,9 +143,20 @@ func TestSmoke(t *testing.T) {
 		notified(t, "session expired")
 	})
 
+	t.Run("failed notification is logged without its token", func(t *testing.T) {
+		_, srv, cookieFile := paybacktest.Start(t, "stale")
+		out, code := run(t, baseEnv(srv.URL+paybacktest.CouponsPath, cookieFile), true)
+		if code != 1 {
+			t.Fatalf("exit code %d, want 1:\n%s", code, out)
+		}
+		if !strings.Contains(out, "Could not send notification") {
+			t.Errorf("output does not report the failed notification:\n%s", out)
+		}
+	})
+
 	t.Run("invalid setting stops at startup and names it", func(t *testing.T) {
 		env := append(baseEnv("http://127.0.0.1:1/coupons", filepath.Join(t.TempDir(), "cookies.json")), "RUN_AT=25:00")
-		out, code := run(t, env)
+		out, code := run(t, env, false)
 		if code != 2 || !strings.Contains(out, "RUN_AT") {
 			t.Errorf("exit code %d, want 2 and a message naming RUN_AT:\n%s", code, out)
 		}
