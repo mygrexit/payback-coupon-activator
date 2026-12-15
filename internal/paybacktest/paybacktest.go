@@ -4,7 +4,8 @@
 // Each behaviour of the fake names its source. "Live" means it was seen on
 // payback.de on that date; "assumed" means it was never seen on the real
 // site and only reflects what the activator is built to handle. The tests in
-// internal/activator pin every behaviour, so a change here fails a test.
+// internal/activator pin the behaviours the activator depends on; markup
+// the activator never reads (marked as such below) can change unnoticed.
 package paybacktest
 
 import (
@@ -24,10 +25,12 @@ import (
 )
 
 // SessionCookie is the cookie the fake checks; ValidSession is the only
-// value it accepts.
+// value it accepts. RefreshedCookie is set on every coupon page load.
 const (
-	SessionCookie = "sess"
-	ValidSession  = "fake-session-7f3a9c"
+	SessionCookie   = "sess"
+	ValidSession    = "fake-session-7f3a9c"
+	RefreshedCookie = "refreshed"
+	CouponsPath     = "/coupons"
 )
 
 // Coupon IDs on the fake page.
@@ -77,6 +80,10 @@ type Fake struct {
 	delay     time.Duration
 }
 
+// NoSandbox reports whether browser tests must run Chromium without its
+// sandbox: on CI runners and in containers, signalled by CI being set.
+func NoSandbox() bool { return os.Getenv("CI") != "" }
+
 // New returns a fake with every coupon pending.
 func New() *Fake { return &Fake{activated: map[int]bool{}} }
 
@@ -99,7 +106,8 @@ func Start(t testing.TB, session string) (f *Fake, srv *httptest.Server, cookieF
 	return f, srv, cookieFile
 }
 
-// SetDelay sets the latency of every activation request.
+// SetDelay sets the latency of every activation request. Assumed:
+// activation requests can be slow.
 func (f *Fake) SetDelay(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -133,12 +141,14 @@ func (f *Fake) Handler() http.Handler {
 	coupons := []coupon{
 		// Live 2026-10-10: partner coupons with a "Jetzt aktivieren"
 		// button (selectors.go). Assumed: some cards have another button
-		// ("Details") in the same list, which must never be clicked.
+		// ("Details") in the same list that navigates away (/details) and
+		// must never be clicked.
 		{ID: CouponDetails, Partner: "dm", Title: "10fach Punkte", Details: true},
 		{ID: CouponPlain1, Partner: "ARAL", Title: "5fach Punkte"},
 		{ID: CouponPlain2, Partner: "REWE", Title: "3fach Punkte"},
 		// Live 2026-10-10: code coupons show "Zur Code-Eingabe" and have
-		// no "-not_activated" button (selectors.go).
+		// no "-not_activated" button (selectors.go). Assumed: their button
+		// test ID ends in "-code" (the activator never reads it).
 		{ID: CouponCode, Partner: "Otto", Title: "Code eingeben", Code: true},
 		// Assumed: a coupon that is not yet activatable has a disabled button.
 		{ID: CouponSoon, Partner: "Lidl", Title: "ab morgen", Soon: true},
@@ -149,7 +159,7 @@ func (f *Fake) Handler() http.Handler {
 	late := coupon{ID: CouponLate, Partner: "Amazon", Title: "2fach Punkte"}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/coupons", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(CouponsPath, func(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(SessionCookie); err != nil || c.Value != ValidSession {
 			// Assumed (selectors.go: "The exact logged-out page is not
 			// verified"): logged out, the page either redirects to the
@@ -181,7 +191,7 @@ func (f *Fake) Handler() http.Handler {
 
 		// Assumed (README "How it works"): Payback may renew the session
 		// during a run.
-		http.SetCookie(w, &http.Cookie{Name: "refreshed", Value: "yes", Path: "/", MaxAge: 3600})
+		http.SetCookie(w, &http.Cookie{Name: RefreshedCookie, Value: "yes", Path: "/", MaxAge: 3600})
 		p, _ := json.Marshal(pending)
 		d, _ := json.Marshal(done)
 		fmt.Fprintf(w, couponPageHTML, p, d)
@@ -210,18 +220,30 @@ func (f *Fake) Handler() http.Handler {
 	mux.HandleFunc("/challenge", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `<html><head><title>Just a moment...</title></head><body><div id="challenge-form"></div></body></html>`)
 	})
+	// Assumed: a page with no coupons, login or bot check markers
+	// (e.g. maintenance).
 	mux.HandleFunc("/unknown", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `<html><body><h1>Wartungsarbeiten</h1></body></html>`)
 	})
 	return mux
 }
 
-// couponPageHTML mirrors the structure of the real page. Live 2026-10-10
-// (selectors.go): test IDs carry the coupon ID, activated coupons leave the
-// not-activated section, code coupons have no "-not_activated" button.
-// Live 2026-11-10 (commit df05cea): the header shows the points balance
-// instead of a log-out link. Assumed: the list renders client-side after
-// a short delay, and a button is disabled while its request is in flight.
+// couponPageHTML imitates the coupon page.
+//
+// Live 2026-10-10 (selectors.go): the test IDs not-activated-coupons-section,
+// not-activated-coupon-item-<ID>, coupon-partner-logo-<ID> (img alt),
+// coupon-headline-<ID>, coupon-headline-description-<ID> and
+// coupon-button-<ID>-not_activated; code coupons have no "-not_activated"
+// button; an activated coupon leaves the not-activated section.
+//
+// Live 2026-11-10 (selectors.go): the logged-in header shows
+// header-points-balance and a user icon instead of a log-out link.
+//
+// Assumed, never read by the activator: the other test IDs (header,
+// header-auth-info, header-user-icon, not-activated-coupons-headline,
+// activated-coupons-section, activated-coupon-item-<ID>, coupon-<ID>,
+// coupon-button-list-<ID>). Assumed: the list renders client-side after a
+// short delay, and a button is disabled while its request is in flight.
 const couponPageHTML = `<!doctype html><html><body><header data-testid="header"><div data-testid="header-auth-info"><div data-testid="header-points-balance"><p>21.053 °P</p></div><button data-testid="header-user-icon"></button></div></header><main id="app">loading…</main><script>
 const pending = %s || [];
 const done = %s || [];

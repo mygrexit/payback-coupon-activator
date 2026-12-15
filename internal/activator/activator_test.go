@@ -20,7 +20,7 @@ func testOpts(t *testing.T, url, cookieFile string) Options {
 		CouponsURL:     url,
 		CookiesFile:    cookieFile,
 		ChromePath:     paybacktest.FindChrome(t),
-		NoSandbox:      os.Getenv("CI") != "",
+		NoSandbox:      paybacktest.NoSandbox(),
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		RunTimeout:     90 * time.Second,
 		PageTimeout:    3 * time.Second,
@@ -33,7 +33,7 @@ func testOpts(t *testing.T, url, cookieFile string) Options {
 
 func TestRunActivatesAllPendingCoupons(t *testing.T) {
 	f, srv, cookieFile := paybacktest.Start(t, paybacktest.ValidSession)
-	sum, err := Run(context.Background(), testOpts(t, srv.URL+"/coupons", cookieFile))
+	sum, err := Run(context.Background(), testOpts(t, srv.URL+paybacktest.CouponsPath, cookieFile))
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestRunActivatesAllPendingCoupons(t *testing.T) {
 	for _, c := range saved {
 		names = append(names, c.Name)
 	}
-	if got := strings.Join(names, ","); !strings.Contains(got, "sess") || !strings.Contains(got, "refreshed") {
+	if got := strings.Join(names, ","); !strings.Contains(got, paybacktest.SessionCookie) || !strings.Contains(got, paybacktest.RefreshedCookie) {
 		t.Errorf("saved cookies = %s, want sess and refreshed", got)
 	}
 }
@@ -68,7 +68,7 @@ func TestRunActivatesAllPendingCoupons(t *testing.T) {
 func TestRunSlowActivation(t *testing.T) {
 	f, srv, cookieFile := paybacktest.Start(t, paybacktest.ValidSession)
 	f.SetDelay(600 * time.Millisecond)
-	sum, err := Run(context.Background(), testOpts(t, srv.URL+"/coupons", cookieFile))
+	sum, err := Run(context.Background(), testOpts(t, srv.URL+paybacktest.CouponsPath, cookieFile))
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestRunSlowActivation(t *testing.T) {
 func TestRunTimeLimit(t *testing.T) {
 	f, srv, cookieFile := paybacktest.Start(t, paybacktest.ValidSession)
 	f.SetDelay(400 * time.Millisecond)
-	opts := testOpts(t, srv.URL+"/coupons", cookieFile)
+	opts := testOpts(t, srv.URL+paybacktest.CouponsPath, cookieFile)
 	opts.RunTimeout = 2 * time.Second
 	sum, err := Run(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "time limit") {
@@ -96,8 +96,9 @@ func TestRunTimeLimit(t *testing.T) {
 
 func TestRunNothingPending(t *testing.T) {
 	f, srv, cookieFile := paybacktest.Start(t, paybacktest.ValidSession)
-	f.MarkActivated(1, 2, 3, 4, 5, 6, 7)
-	sum, err := Run(context.Background(), testOpts(t, srv.URL+"/coupons", cookieFile))
+	f.MarkActivated(paybacktest.CouponDetails, paybacktest.CouponPlain1, paybacktest.CouponPlain2,
+		paybacktest.CouponCode, paybacktest.CouponLate, paybacktest.CouponSoon, paybacktest.CouponBroken)
+	sum, err := Run(context.Background(), testOpts(t, srv.URL+paybacktest.CouponsPath, cookieFile))
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -113,8 +114,8 @@ func TestRunErrors(t *testing.T) {
 		path   string
 		want   error
 	}{
-		{"session expired", "stale", "/coupons", ErrSessionExpired},
-		{"login after coupon teaser", "stale", "/coupons?teaser=1", ErrSessionExpired},
+		{"session expired", "stale", paybacktest.CouponsPath, ErrSessionExpired},
+		{"login after coupon teaser", "stale", paybacktest.CouponsPath + "?teaser=1", ErrSessionExpired},
 		{"bot check", paybacktest.ValidSession, "/challenge", ErrBotCheck},
 		{"unknown page", paybacktest.ValidSession, "/unknown", ErrPageChanged},
 	}
