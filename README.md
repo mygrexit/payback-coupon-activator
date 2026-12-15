@@ -42,7 +42,7 @@ chmod 600 data/cookies.json
 docker compose up -d --build
 ```
 
-The image is built for amd64 and arm64 (e.g. Raspberry Pi). It includes Chromium, so expect roughly 300–400 MB. The Docker setup has not been tested on real hardware yet. If something breaks, please open an issue.
+The image is built for amd64 and arm64 (e.g. Raspberry Pi). It includes Chromium, so expect roughly 300 to 400 MB. The Docker setup has not been tested on real hardware yet. If something breaks, please open an issue.
 
 Instead of building locally you can use the prebuilt image `ghcr.io/mygrexit/payback-coupon-activator:latest`.
 
@@ -129,26 +129,9 @@ COOKIES_FILE=./data/cookies.json ./payback-coupons --once
 | **Refreshed cookies could not be saved** / **permission denied** | `./data` or `cookies.json` isn't writable by the container user. Set `PUID`/`PGID` in `.env` to the owner of `./data` (`id -u`, `id -g`). |
 | **Coupons not activated / still pending** | Clicking did not activate some coupons. They are reported but don't stop the run, and the next run tries again. Coupons that need a code ("Zur Code-Eingabe") are skipped and never counted. To ignore a few failures, set `NOTIFY_FAILED_ABOVE`. |
 
-## Development
-
-```sh
-go test -race ./...   # browser tests run if Chrome/Chromium is installed, otherwise they are skipped
-```
-
-Layout:
-
-| Path | Purpose |
-|---|---|
-| `cmd/payback-coupons` | CLI and wiring |
-| `internal/activator` | Headless browser run. Every payback.de-specific selector is in `selectors.go`. |
-| `internal/cookies` | Cookie import and export |
-| `internal/notify` | shoutrrr wrapper with secret redaction |
-| `internal/scheduler` | DST-safe scheduling at one or more times per day |
-| `internal/config` | Environment configuration |
-
 ## Contributing
 
-Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and never post cookies, screenshots or logs from your account.
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the checks and where things are in the code. Never post cookies, screenshots or logs from your account.
 
 ## Changelog
 
@@ -156,4 +139,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT – see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
