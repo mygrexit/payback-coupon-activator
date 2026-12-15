@@ -6,4 +6,10 @@ The program acts on the real payback.de with the owner's cookie file and activat
 
 ## Check
 
-The check is the command list in [CONTRIBUTING.md](CONTRIBUTING.md#workflow) (step 3); CI runs the same on every pull request.
+`make check` runs everything CI runs on a pull request (targets in the [Makefile](Makefile), workflow in [CONTRIBUTING.md](CONTRIBUTING.md#workflow)). Browser tests skip without Chrome/Chromium; install one locally (`CHROME_PATH`) so they run.
+
+## Exceptions from the owner's conventions
+
+- No `dev` target: running the program acts on the owner's real Payback account (see above).
+- The publish workflow keeps the `latest` image tag. Self-hosters (Compose, Unraid Community Applications) pull `latest`; every release also gets `vX.Y.Z` and a commit SHA tag.
+- Logs are slog text, not JSON. Self-hosters read them in `docker logs` or the Unraid UI; there is no log pipeline.
