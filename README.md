@@ -42,7 +42,7 @@ chmod 600 data/cookies.json
 docker compose up -d --build
 ```
 
-The image is built for amd64 and arm64 (e.g. Raspberry Pi). It includes Chromium, so expect roughly 300–400 MB. The Docker setup has not been tested on real hardware yet. If something breaks, please open an issue.
+The image is built for amd64 and arm64 (e.g. Raspberry Pi). It includes Chromium, so expect roughly 300 to 400 MB. The Docker setup has not been tested on real hardware yet. If something breaks, please open an issue.
 
 Instead of building locally you can use the prebuilt image `ghcr.io/mygrexit/payback-coupon-activator:latest`.
 
@@ -139,4 +139,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT – see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
