@@ -1,10 +1,9 @@
-# The same targets run locally and in CI (.github/workflows/ci.yml).
+# CI runs `make check` (.github/workflows/ci.yml).
 .PHONY: setup test lint format check
 
 setup:
 	go mod download
 
-# Browser tests run when Chrome/Chromium is installed (CHROME_PATH or PATH).
 test:
 	go test -race ./...
 
